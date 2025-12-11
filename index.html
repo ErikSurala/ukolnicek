@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Úkolníček</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main class="task-container">
+    <h1>Úkolníček</h1>
+
+    <form id="taskForm" autocomplete="off">
+      <input id="task" placeholder="Nový úkol" type="text" autofocus>
+      <button id="submit" type="submit" disabled>Přidat</button>
+    </form>
+
+    <ul id="tasks" aria-live="polite"></ul>
+  </main>
+
+  <script>
+    (function () {
+      // Helper: safe parse tasks from localStorage
+      function loadTasks() {
+        const raw = localStorage.getItem('tasks');
+        if (!raw) return [];
+        try {
+          const parsed = JSON.parse(raw);
+          return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+          console.warn('Chybný obsah localStorage.tasks — bude přepsáno.', e);
+          return [];
+        }
+      }
+
+      function saveTasks() {
+        const arr = [];
+        document.querySelectorAll('#tasks li').forEach(li => {
+          const text = li.querySelector('.task-text').textContent;
+          const done = li.querySelector('input[type="checkbox"]').checked;
+          arr.push({ text, done });
+        });
+        localStorage.setItem('tasks', JSON.stringify(arr));
+      }
+
+      function createTaskElement(text, done = false) {
+        const li = document.createElement('li');
+
+        const cb = document.createElement('input');
+        cb.type = 'checkbox';
+        cb.checked = !!done;
+        cb.addEventListener('change', () => {
+          li.classList.toggle('done', cb.checked);
+          saveTasks();
+        });
+
+        const span = document.createElement('span');
+        span.className = 'task-text';
+        span.textContent = text;
+
+        const del = document.createElement('button');
+        del.type = 'button';
+        del.className = 'del';
+        del.title = 'Smazat úkol';
+        del.textContent = '✕';
+        del.addEventListener('click', () => {
+          li.remove();
+          saveTasks();
+        });
+
+        li.appendChild(cb);
+        li.appendChild(span);
+        li.appendChild(del);
+        if (cb.checked) li.classList.add('done');
+        return li;
+      }
+
+      // DOM references
+      const form = document.getElementById('taskForm');
+      const input = document.getElementById('task');
+      const submit = document.getElementById('submit');
+      const list = document.getElementById('tasks');
+
+      // Enable/disable submit based on input content
+      input.addEventListener('input', () => {
+        const v = input.value;
+        submit.disabled = !(v && v.trim().length > 0);
+      });
+
+      // Load saved tasks
+      const saved = loadTasks();
+      saved.forEach(t => list.appendChild(createTaskElement(t.text, t.done)));
+
+      // Submit handler
+      form.addEventListener('submit', (ev) => {
+        ev.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        list.appendChild(createTaskElement(text, false));
+        input.value = '';
+        submit.disabled = true;
+        saveTasks();
+      });
+
+      // Expose a method to clear storage from console if needed
+      window._ukolnicek_clearStorage = function () {
+        localStorage.removeItem('tasks');
+        list.innerHTML = '';
+      };
+    })();
+  </script>
+</body>
+</html>
